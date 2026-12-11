@@ -1,32 +1,26 @@
-# Sik.run for Windows — download page
+# Sik.run for Windows
 
-This repository contains the public landing page for the authorised standalone Windows application. It does **not** contain the recovered website source, game assets, HAR capture, or recovered ZIP.
+Public landing page and build source for the authorised standalone Windows app.
 
-## Easiest setup (Windows)
+## Download
 
-1. Make sure `Sikrun.exe` exists at `C:\Sikrun\SikrunElectronBuild\dist\Sikrun.exe`.
-2. Install GitHub CLI if needed: `winget install --id GitHub.cli`.
-3. Open PowerShell and sign in once: `gh auth login`.
-4. Extract this ZIP, open PowerShell in the extracted `sikrun-public-page` folder, and run:
-
-   ```powershell
-   .\Publish-SikrunWindowsRepo.ps1
-   ```
-
-The script creates `pvpulse/sikrun-windows-download` as a public repository, uploads this page and README, enables GitHub Pages, and creates release `v1.0.0` with your local `Sikrun.exe` attached. It stops without making changes if the repository already exists.
-
-To use a different executable path:
-
-```powershell
-.\Publish-SikrunWindowsRepo.ps1 -ExePath "D:\Downloads\Sikrun.exe"
-```
-
-## Manual setup instead
-
-Create a new **public** repository named `sikrun-windows-download` under `pvpulse`, upload `index.html` and `README.md` to its root, then enable Pages under **Settings → Pages** using the default branch and `/(root)`. Create a GitHub Release tagged `v1.0.0` and upload the Windows executable with the exact filename `Sikrun.exe`.
-
-The download button links to:
+The download page links to the latest GitHub Release:
 
 `https://github.com/pvpulse/sikrun-windows-download/releases/latest/download/Sikrun.exe`
 
-Only distribute the Windows application, as authorised. Do not copy the recovered website source, raw game assets, HAR files, or recovered ZIP into this public repository unless the Sik.run team separately authorises that distribution.
+## Desktop updater
+
+Version 1.1.0 adds a background GitHub release check. It checks shortly after startup and retries every 30 minutes. When offline or when GitHub is unavailable, it stays quiet. When a newer release is found, it offers to open the new `Sikrun.exe` download. The portable app is replaced manually: close the old copy and launch the downloaded executable.
+
+Users on v1.0.0 must install v1.1.0 once from the download page to get the updater. After that, newer releases are detected automatically.
+
+## Source and release process
+
+- `desktop/main.cjs`: Electron main process, local static-file server, and GitHub update checker.
+- `desktop/package.json`: pinned Electron and electron-builder versions.
+- `.github/workflows/windows-release.yml`: builds a Windows x64 portable executable on Windows GitHub Actions and publishes it as the latest GitHub Release.
+- The build checks out the current public game build from `pvpulse/pvpulse.github.io`; the app's packaged game therefore includes the Settings developer-code control and the local-host compatibility fix.
+
+To publish a new version, increment `desktop/package.json`'s version and commit a change under `desktop/`. The workflow rebuilds the app and publishes/replaces the corresponding `vVERSION` release asset.
+
+Only distribute the Windows application as authorised. Do not add HAR captures, session data, or recovery archives to this public repository.
