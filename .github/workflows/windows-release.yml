@@ -1,0 +1,79 @@
+name: Build and publish Windows app
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'desktop/**'
+      - '.github/workflows/windows-release.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: sikrun-windows-release
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - name: Check out Windows app source
+        uses: actions/checkout@v4
+        with:
+          path: windows-source
+
+      - name: Check out current browser game build
+        uses: actions/checkout@v4
+        with:
+          repository: pvpulse/pvpulse.github.io
+          ref: main
+          path: game-source
+
+      - name: Prepare bundled game files
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path windows-source/desktop/game | Out-Null
+          robocopy game-source windows-source/desktop/game /E /XD game-source/.git
+          if ($LASTEXITCODE -gt 7) { exit $LASTEXITCODE }
+          if (-not (Test-Path windows-source/desktop/game/index.html)) {
+            throw 'The current browser game build did not contain index.html.'
+          }
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: windows-source/desktop/package.json
+
+      - name: Install build dependencies
+        working-directory: windows-source/desktop
+        run: npm install --no-audit --no-fund
+
+      - name: Build portable Windows executable
+        working-directory: windows-source/desktop
+        run: npm run dist:portable
+
+      - name: Read app version
+        id: version
+        shell: pwsh
+        run: |
+          $package = Get-Content windows-source/desktop/package.json -Raw | ConvertFrom-Json
+          "version=$($package.version)" >> $env:GITHUB_OUTPUT
+
+      - name: Publish latest Windows release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v${{ steps.version.outputs.version }}
+          name: Sikrun for Windows v${{ steps.version.outputs.version }}
+          body: |
+            Portable 64-bit Windows build of Sikrun.
+
+            Includes background GitHub update checks. When a newer version is available, the app offers to open its download.
+          files: windows-source/desktop/dist/Sikrun.exe
+          overwrite_files: true
+          make_latest: true
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
