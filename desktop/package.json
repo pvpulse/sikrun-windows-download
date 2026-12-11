@@ -1,0 +1,42 @@
+{
+  "name": "sikrun-desktop",
+  "version": "1.1.0",
+  "private": true,
+  "description": "Authorised Sik.run standalone Windows application",
+  "main": "main.cjs",
+  "scripts": {
+    "dist:portable": "electron-builder --win portable --x64"
+  },
+  "devDependencies": {
+    "electron": "45.7.0",
+    "electron-builder": "26.0.12"
+  },
+  "build": {
+    "appId": "com.pvpulse.sikrun",
+    "productName": "Sikrun",
+    "asar": true,
+    "files": [
+      "main.cjs",
+      "package.json"
+    ],
+    "extraResources": [
+      {
+        "from": "game",
+        "to": "game"
+      }
+    ],
+    "directories": {
+      "output": "dist"
+    },
+    "artifactName": "Sikrun.${ext}",
+    "win": {
+      "target": [
+        {
+          "target": "portable",
+          "arch": ["x64"]
+        }
+      ],
+      "requestedExecutionLevel": "asInvoker"
+    }
+  }
+}
