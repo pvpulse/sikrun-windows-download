@@ -36,10 +36,12 @@ jobs:
         run: |
           New-Item -ItemType Directory -Force -Path windows-source/desktop/game | Out-Null
           robocopy game-source windows-source/desktop/game /E /XD game-source/.git
-          if ($LASTEXITCODE -gt 7) { exit $LASTEXITCODE }
+          $copyExitCode = $LASTEXITCODE
+          if ($copyExitCode -gt 7) { exit $copyExitCode }
           if (-not (Test-Path windows-source/desktop/game/index.html)) {
             throw 'The current browser game build did not contain index.html.'
           }
+          exit 0
 
       - name: Set up Node.js
         uses: actions/setup-node@v4
