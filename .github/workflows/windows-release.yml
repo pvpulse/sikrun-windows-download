@@ -128,7 +128,7 @@ jobs:
           body: |
             Portable 64-bit Windows build of Sikrun.
 
-            Includes background GitHub update checks. When a newer version is available, the app offers to open its download.
+            Includes verified incremental game-content updates: only missing or changed game files are downloaded. Desktop application changes require downloading this new executable.
           files: |
             windows-source/desktop/dist/Sikrun.exe
             windows-source/desktop/game-update-manifest.json
