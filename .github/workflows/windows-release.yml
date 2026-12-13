@@ -43,6 +43,36 @@ jobs:
           }
           exit 0
 
+      - name: Enable the two new mountains and bundle offline photos
+        shell: pwsh
+        run: |
+          $gameRoot = Resolve-Path 'windows-source/desktop/game'
+          $indexPath = Join-Path $gameRoot 'index.html'
+          $html = [System.IO.File]::ReadAllText($indexPath)
+
+          # Keep the hidden second map wave enabled in the offline app only.
+          # This is set before the deferred game module executes and renewed on each launch.
+          $moduleTag = '<script type="module" crossorigin'
+          if (-not $html.Contains($moduleTag)) {
+            throw 'Could not find the game module tag to enable maps-wave2.'
+          }
+          $bootstrap = '<script>try { localStorage.setItem("sendit.preview", JSON.stringify({features:["maps-wave2"],until:Date.now()+604800000})); } catch (e) {}</script>'
+          $html = $html.Replace($moduleTag, $bootstrap + "`n  " + $moduleTag)
+          [System.IO.File]::WriteAllText($indexPath, $html, [System.Text.UTF8Encoding]::new($false))
+
+          # Offline-safe, reusable photo copies. The browser site uses the user's
+          # preferred linked photos if these local files are absent.
+          $loading = Join-Path $gameRoot 'loading'
+          New-Item -ItemType Directory -Force -Path $loading | Out-Null
+          $headers = @{ 'User-Agent' = 'Sikrun-Windows-Build' }
+          Invoke-WebRequest -Uri 'https://thumb.wikimedia.org/wikipedia/commons/thumb/7/76/Cerro_torre_laguna_torre.jpg/1280px-Cerro_torre_laguna_torre.jpg' -Headers $headers -OutFile (Join-Path $loading 'torre-glaciar.jpg')
+          Invoke-WebRequest -Uri 'https://upload.wikimedia.org/wikipedia/commons/f/f0/Alpe_di_Car%C3%AC.jpg' -Headers $headers -OutFile (Join-Path $loading 'lantern-valley.jpg')
+          if ((Get-Item (Join-Path $loading 'torre-glaciar.jpg')).Length -lt 100000) {
+            throw 'The Cerro Torre offline photo download looks incomplete.'
+          }
+          if ((Get-Item (Join-Path $loading 'lantern-valley.jpg')).Length -lt 100000) {
+            throw 'The Carì offline photo download looks incomplete.'
+          }
       - name: Set up Node.js
         uses: actions/setup-node@v4
         with:
