@@ -195,8 +195,7 @@ async function checkForUpdates() {
   try {
     const api = 'https://api.github.com/repos/pvpulse/sikrun-windows-download/releases/latest';
     const release = JSON.parse((await getBuffer(api)).toString('utf8'));
-    const version = String(release.tag_name || '').replace(/^v/i, '');
-    if (!isNewerVersion(version, app.getVersion())) return;
+    // Compare the file manifest even when the desktop app version is unchanged.
     const asset = (release.assets || []).find(item => item.name === 'game-update-manifest.json');
     if (!asset) return;
 
