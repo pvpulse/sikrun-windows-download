@@ -1,10 +1,8 @@
-# Mountain photo credits
+# Mountain photo sources
 
-The Windows offline build includes the following reusable photographs in `game/loading/`.
+The offline Windows build bundles the exact photographs approved for use by the project owner. The photos are copied without edits and stored in `game/loading/` so the mountain loading screens work without an internet connection.
 
-- **Torre Glaciar / Cerro Torre:** “Cerro torre laguna torre.jpg”, by Stefan.straub, depicting the Cerro Torre group and Glaciar Torre in Patagonia. The packaged file is a 1280-pixel Wikimedia Commons thumbnail. Licensed under [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/). Source: https://commons.wikimedia.org/wiki/File:Cerro_torre_laguna_torre.jpg
-- **Lantern Valley / Carì:** “Alpe di Carì.jpg”, by Claudio Vosti, showing the Carì alpine area in Ticino. This is a summer photograph of the actual Carì area, not a winter ski-slope photograph. Licensed under [CC BY-SA 2.0](https://creativecommons.org/licenses/by-sa/2.0/). Source: https://commons.wikimedia.org/wiki/File:Alpe_di_Car%C3%AC.jpg
+- **Torre Glaciar:** EL PAÍS image of Cerro Torre and Glaciar Torre in Patagonia. Original approved image URL: https://imagenes.elpais.com/resizer/v2/MPI3JRWJ4JHHXESZI2PAIZ5EVU.jpg?auth=e540a6fe62b607f8ee01800ffbd54b7b2514f45743b0a960b5daa85e7476adcf&focal=2337%2C670&height=980&width=980
+- **Lantern Valley:** Bergfex image of the Carì ski area in Ticino, Switzerland. Original approved image URL: https://vcdn.bergfex.at/images/resized/profiles/detail/9ee/4678321f992f9e8b117a4ec8b441b9ee.jpg
 
-The browser edition points to the two image URLs previously supplied for the mountains and falls back to those links if a local image is not present. The standalone Windows build uses the reusable local copies above so the photos remain available without an internet connection.
-
-The photos are not modified beyond using resized Wikimedia Commons thumbnails. The app and terrain data are separate from these image licences.
+Use is based on permission from the image owners, as confirmed by the project owner. The files are provided for the SIKRUN project's mountain photo previews and offline Windows edition.
