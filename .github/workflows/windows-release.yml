@@ -65,7 +65,7 @@ jobs:
           $loading = Join-Path $gameRoot 'loading'
           New-Item -ItemType Directory -Force -Path $loading | Out-Null
           $headers = @{ 'User-Agent' = 'Sikrun-Windows-Build' }
-          Invoke-WebRequest -Uri 'https://upload.wikimedia.org/wikipedia/commons/thumb/5/59/CerroTorre.png/1280px-CerroTorre.png' -Headers $headers -OutFile (Join-Path $loading 'torre-glaciar.png')
+          Invoke-WebRequest -Uri 'https://thumb.wikimedia.org/wikipedia/commons/thumb/7/76/Cerro_torre_laguna_torre.jpg/1280px-Cerro_torre_laguna_torre.jpg' -Headers $headers -OutFile (Join-Path $loading 'torre-glaciar.jpg')
           Invoke-WebRequest -Uri 'https://upload.wikimedia.org/wikipedia/commons/f/f0/Alpe_di_Car%C3%AC.jpg' -Headers $headers -OutFile (Join-Path $loading 'lantern-valley.jpg')
           if ((Get-Item (Join-Path $loading 'torre-glaciar.png')).Length -lt 100000) {
             throw 'The Cerro Torre offline photo download looks incomplete.'
