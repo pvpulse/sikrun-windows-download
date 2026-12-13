@@ -20,10 +20,14 @@ let quitting = false;
 let updateCheckInProgress = false;
 let lastPromptedVersion = null;
 
-function gameRoot() {
-  return app.isPackaged
-    ? path.join(process.resourcesPath, 'game')
-    : path.join(__dirname, 'game');
+function bundledGameRoot() {
+  return app.isPackaged ? path.join(process.resourcesPath, 'game') : path.join(__dirname, 'game');
+}
+function updateGameRoot() { return path.join(app.getPath('userData'), 'game-updates'); }
+function safePath(root, relative) {
+  const target = path.resolve(root, relative);
+  const rel = path.relative(root, target);
+  return (!rel || rel.startsWith('..') || path.isAbsolute(rel)) ? null : target;
 }
 
 const MIME_TYPES = {
