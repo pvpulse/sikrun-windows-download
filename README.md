@@ -10,7 +10,7 @@ The download page links to the latest GitHub Release:
 
 ## Desktop updater
 
-Version 1.1.0 adds a background GitHub release check. It checks shortly after startup and retries every 30 minutes. When offline or when GitHub is unavailable, it stays quiet. When a newer release is found, it offers to open the new `Sikrun.exe` download. The portable app is replaced manually: close the old copy and launch the downloaded executable.
+Version 1.1.0 added a background GitHub release check. Version 1.2.0 adds offline-ready real-world loading photos and enables Lantern Valley and Torre Glaciar in the standalone app. It checks shortly after startup and retries every 30 minutes. When offline or when GitHub is unavailable, it stays quiet. When a newer release is found, it offers to open the new `Sikrun.exe` download. The portable app is replaced manually: close the old copy and launch the downloaded executable.
 
 Users on v1.0.0 must install v1.1.0 once from the download page to get the updater. After that, newer releases are detected automatically.
 
