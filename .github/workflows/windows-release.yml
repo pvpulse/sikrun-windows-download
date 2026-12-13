@@ -46,7 +46,7 @@ jobs:
       - name: Enable the two new mountains and bundle offline photos
         shell: pwsh
         run: |
-          $gameRoot = Resolve-Path 'game-source'
+          $gameRoot = Resolve-Path 'windows-source/desktop/game'
           $indexPath = Join-Path $gameRoot 'index.html'
           $html = [System.IO.File]::ReadAllText($indexPath)
 
