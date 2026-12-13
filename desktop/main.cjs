@@ -103,33 +103,32 @@ function handleRequest(request, response) {
 
   if (decodedPath === '/') decodedPath = '/index.html';
 
-  const root = path.resolve(gameRoot());
-  const filePath = path.resolve(root, '.' + decodedPath);
-  const relativePath = path.relative(root, filePath);
-  if (relativePath.startsWith('..') || path.isAbsolute(relativePath)) {
-    return sendText(response, 403, 'Forbidden');
-  }
+  const relativePath = decodedPath.replace(/^\/+/, '');
+  const base = path.resolve(bundledGameRoot());
+  const overlay = path.resolve(updateGameRoot());
+  const baseFile = safePath(base, relativePath);
+  const overlayFile = safePath(overlay, relativePath);
+  if (!baseFile || !overlayFile) return sendText(response, 403, 'Forbidden');
 
-  fs.stat(filePath, (statError, stats) => {
-    if (statError || !stats.isFile()) {
-      return sendText(response, 404, 'File not found');
-    }
-
-    response.writeHead(200, {
-      'Content-Type': MIME_TYPES[path.extname(filePath).toLowerCase()] || 'application/octet-stream',
-      'Content-Length': stats.size,
-      'Cache-Control': 'no-store',
-      'X-Content-Type-Options': 'nosniff',
-      'Connection': 'close'
+  fs.stat(overlayFile, (overlayError, overlayStats) => {
+    const filePath = !overlayError && overlayStats.isFile() ? overlayFile : baseFile;
+    fs.stat(filePath, (statError, stats) => {
+      if (statError || !stats.isFile()) return sendText(response, 404, 'File not found');
+      response.writeHead(200, {
+        'Content-Type': MIME_TYPES[path.extname(filePath).toLowerCase()] || 'application/octet-stream',
+        'Content-Length': stats.size,
+        'Cache-Control': 'no-store',
+        'X-Content-Type-Options': 'nosniff',
+        'Connection': 'close'
+      });
+      if (request.method === 'HEAD') return response.end();
+      const stream = fs.createReadStream(filePath);
+      stream.on('error', () => {
+        if (!response.headersSent) sendText(response, 500, 'File read error');
+        else response.destroy();
+      });
+      stream.pipe(response);
     });
-    if (request.method === 'HEAD') return response.end();
-
-    const stream = fs.createReadStream(filePath);
-    stream.on('error', () => {
-      if (!response.headersSent) sendText(response, 500, 'File read error');
-      else response.destroy();
-    });
-    stream.pipe(response);
   });
 }
 
