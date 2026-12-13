@@ -80,6 +80,24 @@ jobs:
             }
           }
 
+      - name: Generate SHA-256 game update manifest
+        shell: pwsh
+        run: |
+          $root = Resolve-Path 'windows-source/desktop/game'
+          $files = Get-ChildItem -LiteralPath $root -File -Recurse | ForEach-Object {
+            $relative = [System.IO.Path]::GetRelativePath($root.Path, $_.FullName).Replace('\\', '/')
+            [ordered]@{
+              path = $relative
+              sha256 = (Get-FileHash -LiteralPath $_.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
+            }
+          }
+          $manifest = [ordered]@{
+            schema = 1
+            version = (Get-Content 'windows-source/desktop/package.json' -Raw | ConvertFrom-Json).version
+            files = @($files)
+          }
+          $manifest | ConvertTo-Json -Depth 8 | Set-Content 'windows-source/desktop/game-update-manifest.json' -Encoding utf8
+
       - name: Set up Node.js
         uses: actions/setup-node@v4
         with:
@@ -111,7 +129,9 @@ jobs:
             Portable 64-bit Windows build of Sikrun.
 
             Includes background GitHub update checks. When a newer version is available, the app offers to open its download.
-          files: windows-source/desktop/dist/Sikrun.exe
+          files: |
+            windows-source/desktop/dist/Sikrun.exe
+            windows-source/desktop/game-update-manifest.json
           overwrite_files: true
           make_latest: true
         env:
