@@ -85,7 +85,7 @@ jobs:
         run: |
           $root = Resolve-Path 'windows-source/desktop/game'
           $files = Get-ChildItem -LiteralPath $root -File -Recurse | ForEach-Object {
-            $relative = [System.IO.Path]::GetRelativePath($root.Path, $_.FullName).Replace('\\', '/')
+            $relative = [System.IO.Path]::GetRelativePath($root.Path, $_.FullName).Replace('\', '/')
             [ordered]@{
               path = $relative
               sha256 = (Get-FileHash -LiteralPath $_.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
