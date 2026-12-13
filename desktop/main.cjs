@@ -4,6 +4,7 @@ const { app, BrowserWindow, dialog, shell } = require('electron');
 const http = require('node:http');
 const https = require('node:https');
 const fs = require('node:fs');
+const crypto = require('node:crypto');
 const path = require('node:path');
 
 const UPDATE_API = 'https://api.github.com/repos/pvpulse/sikrun-windows-download/releases/latest';
@@ -148,80 +149,102 @@ function isNewerVersion(latest, current) {
   return false;
 }
 
-function getLatestRelease() {
+function getBuffer(url, limit = 2 * 1024 * 1024) {
   return new Promise((resolve, reject) => {
-    const request = https.get(UPDATE_API, {
-      headers: {
-        'Accept': 'application/vnd.github+json',
-        'User-Agent': 'Sikrun-Windows-Updater',
-        'X-GitHub-Api-Version': '2022-11-28'
+    const parsed = new URL(url);
+    if (parsed.protocol !== 'https:') return reject(new Error('HTTPS required'));
+    const req = https.get(parsed, { headers: { 'User-Agent': 'Sikrun-Updater', 'Accept': 'application/vnd.github+json, application/octet-stream' } }, (res) => {
+      if (res.statusCode >= 300 && res.statusCode < 400 && res.headers.location) {
+        res.resume();
+        return getBuffer(new URL(res.headers.location, parsed).toString(), limit).then(resolve, reject);
       }
-    }, (response) => {
-      if (response.statusCode !== 200) {
-        response.resume();
-        return reject(new Error('GitHub returned HTTP ' + response.statusCode));
-      }
-
-      let body = '';
-      response.setEncoding('utf8');
-      response.on('data', (chunk) => {
-        body += chunk;
-        if (Buffer.byteLength(body, 'utf8') > MAX_API_BYTES) {
-          request.destroy(new Error('GitHub update response was too large'));
-        }
+      if (res.statusCode !== 200) { res.resume(); return reject(new Error('HTTP ' + res.statusCode)); }
+      const chunks = [];
+      let size = 0;
+      res.on('data', chunk => {
+        size += chunk.length;
+        if (size > limit) req.destroy(new Error('Download too large'));
+        else chunks.push(chunk);
       });
-      response.on('end', () => {
-        try {
-          resolve(JSON.parse(body));
-        } catch (error) {
-          reject(error);
-        }
-      });
+      res.on('end', () => resolve(Buffer.concat(chunks)));
     });
-
-    request.setTimeout(REQUEST_TIMEOUT_MS, () => request.destroy(new Error('Update check timed out')));
-    request.on('error', reject);
+    req.setTimeout(15000, () => req.destroy(new Error('Update timeout')));
+    req.on('error', reject);
   });
+}
+
+function fileHash(file) {
+  return new Promise(resolve => {
+    const hash = crypto.createHash('sha256');
+    const stream = fs.createReadStream(file);
+    stream.on('error', () => resolve(null));
+    stream.on('data', chunk => hash.update(chunk));
+    stream.on('end', () => resolve(hash.digest('hex')));
+  });
+}
+
+function safeManifestPath(value) {
+  return typeof value === 'string' && value.length > 0 &&
+    !value.startsWith('/') && !value.includes('\\') &&
+    value.split('/').every(part => part && part !== '.' && part !== '..' && !part.includes(':'));
 }
 
 async function checkForUpdates() {
   if (updateCheckInProgress || quitting) return;
   updateCheckInProgress = true;
-
   try {
-    const release = await getLatestRelease();
-    const currentVersion = app.getVersion();
-    const latestVersion = String(release.tag_name || '').replace(/^v/i, '');
-    const asset = Array.isArray(release.assets)
-      ? release.assets.find((item) => item.name === 'Sikrun.exe')
-      : null;
+    const api = 'https://api.github.com/repos/pvpulse/sikrun-windows-download/releases/latest';
+    const release = JSON.parse((await getBuffer(api)).toString('utf8'));
+    const version = String(release.tag_name || '').replace(/^v/i, '');
+    if (!isNewerVersion(version, app.getVersion())) return;
+    const asset = (release.assets || []).find(item => item.name === 'game-update-manifest.json');
+    if (!asset) return;
 
-    if (!asset || !asset.browser_download_url || !isNewerVersion(latestVersion, currentVersion)) return;
-    if (lastPromptedVersion === latestVersion || !mainWindow || mainWindow.isDestroyed()) return;
+    const manifest = JSON.parse((await getBuffer(asset.browser_download_url, 8 * 1024 * 1024)).toString('utf8'));
+    if (manifest.schema !== 1 || !Array.isArray(manifest.files)) throw new Error('Invalid game manifest');
+    const base = path.resolve(bundledGameRoot());
+    const overlay = path.resolve(updateGameRoot());
+    fs.mkdirSync(overlay, { recursive: true });
+    let changed = 0;
 
-    lastPromptedVersion = latestVersion;
-    const result = await dialog.showMessageBox(mainWindow, {
-      type: 'info',
-      title: 'Sikrun update available',
-      message: 'Sikrun ' + latestVersion + ' is available.',
-      detail: 'You are running version ' + currentVersion + '. Download the new Sikrun.exe, close this copy, and open the new file to update.',
-      buttons: ['Download update', 'Later'],
-      defaultId: 0,
-      cancelId: 1,
-      noLink: true
-    });
+    for (const item of manifest.files) {
+      if (!item || !safeManifestPath(item.path) || !/^[a-f0-9]{64}$/i.test(item.sha256)) {
+        throw new Error('Unsafe manifest entry');
+      }
+      const baseFile = safePath(base, item.path);
+      const overlayFile = safePath(overlay, item.path);
+      if (!baseFile || !overlayFile) throw new Error('Unsafe update path');
+      const localHash = await fileHash(overlayFile) || await fileHash(baseFile);
+      if (localHash === item.sha256) continue;
 
-    if (result.response === 0) {
-      await shell.openExternal(asset.browser_download_url);
+      const url = 'https://raw.githubusercontent.com/pvpulse/pvpulse.github.io/main/' +
+        item.path.split('/').map(encodeURIComponent).join('/');
+      const data = await getBuffer(url, 250 * 1024 * 1024);
+      const hash = crypto.createHash('sha256').update(data).digest('hex');
+      if (hash !== item.sha256) throw new Error('File verification failed: ' + item.path);
+      fs.mkdirSync(path.dirname(overlayFile), { recursive: true });
+      const temp = overlayFile + '.download';
+      fs.writeFileSync(temp, data);
+      fs.renameSync(temp, overlayFile);
+      changed += 1;
+    }
+
+    if (changed && mainWindow && !mainWindow.isDestroyed()) {
+      await dialog.showMessageBox(mainWindow, {
+        type: 'info',
+        title: 'Sikrun files updated',
+        message: changed + ' changed game file' + (changed === 1 ? '' : 's') + ' downloaded.',
+        detail: 'Only missing or changed files were downloaded. Restart Sikrun to load all updates.',
+        buttons: ['OK'],
+        noLink: true
+      });
     }
   } catch (error) {
-    // Update checks are deliberately silent when offline or when GitHub is unavailable.
-    console.debug('Sikrun update check skipped:', error.message);
+    console.debug('Sikrun file update skipped:', error.message);
   } finally {
     updateCheckInProgress = false;
   }
 }
-
 function createWindow() {
   mainWindow = new BrowserWindow({
     width: 1440,
@@ -265,7 +288,7 @@ function createWindow() {
 }
 
 app.whenReady().then(() => {
-  const root = gameRoot();
+  const root = bundledGameRoot();
   if (!fs.existsSync(path.join(root, 'index.html'))) {
     dialog.showErrorBox('Sikrun game files missing', 'The bundled game folder could not be found. Rebuild the portable app and keep the game files in the build project.');
     app.quit();
